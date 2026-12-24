@@ -1,0 +1,172 @@
+\documentclass[12pt,journal,onecolumn]{IEEEtran}
+\usepackage[margin=1in]{geometry}
+\usepackage{setspace,graphicx,listings,url,cite,tikz,pgfgantt}
+\usetikzlibrary{arrows.meta,positioning}
+\lstset{basicstyle=\ttfamily\footnotesize,breaklines=true,frame=single}
+\doublespacing
+\pagestyle{plain}
+
+\begin{document}
+\title{Large-Scale Sentiment Analysis of Amazon Product Reviews Using Apache Spark}
+\author{Student Name 1, Student Name 2, Student Name 3\\
+Department, University Name\\ \{email1, email2, email3\}@university.edu}
+\maketitle\thispagestyle{plain}
+
+\begin{abstract}
+Online stores receive far more product reviews than people can read. This project builds a distributed pipeline with Apache Spark that classifies Amazon reviews as positive or negative. We use the Amazon Review Polarity dataset, with 3.6 million training and 400,000 test reviews. The text is cleaned, deduplicated and converted to TF-IDF features using feature hashing, with negation words kept. Three Spark MLlib classifiers are compared: Naive Bayes, logistic regression and a linear support vector machine. They are evaluated on accuracy, precision, recall, F1-score and training time, against a target of at least 0.85 for accuracy and F1-score. The pipeline runs on one laptop and uses the same DataFrame code that can be deployed to a cluster, giving a simple and reproducible baseline for large-scale review analysis.
+\end{abstract}
+\begin{IEEEkeywords}
+big data, Apache Spark, MLlib, sentiment analysis, TF-IDF, text classification
+\end{IEEEkeywords}
+
+\section{Introduction}
+Customer reviews influence what people buy and tell sellers what to improve, but their volume makes manual reading impractical. This is a big data problem of \emph{volume} (millions of documents) and \emph{variety} (unstructured text written in many styles).
+
+\subsection{Problem Statement}
+Given the title and text of a product review, automatically predict whether the opinion is positive or negative, at a scale of millions of reviews.
+
+\subsection{Objectives and Success Criteria}
+\begin{enumerate}
+\item Build a Spark pipeline that processes all 4 million reviews by 3 January 2027.
+\item Reach at least 0.85 accuracy and F1-score on the test set.
+\item Compare three classifiers on quality and training time.
+\item Deliver documented code that others can rerun.
+\end{enumerate}
+
+\subsection{Dataset}
+The Amazon Review Polarity dataset was constructed by Zhang \emph{et al.} \cite{zhang2015} from Amazon reviews collected by McAuley and Leskovec \cite{mcauley2013}. Ratings of 1--2 stars are labelled negative and 4--5 stars positive; 3-star reviews are excluded. It has 1.8 million training and 200,000 test reviews per class, in CSV files with three columns: class, title and text. It was downloaded from Kaggle \cite{kaggle} and is used for academic purposes. We chose it because it is large, labelled, balanced and directly matches the objective.
+
+\subsection{Design Overview}
+Spark reads the CSV files, cleans them with DataFrame operations, builds features and trains MLlib models. Python and Matplotlib produce the figures.
+
+\section{Related Work}
+Pang \emph{et al.} \cite{pang2002} showed that standard machine learning classifiers can be applied to review sentiment. Zhang \emph{et al.} \cite{zhang2015} studied character-level convolutional networks on large text datasets, including this one, and reported test accuracy of about 95\% with their large network. Deep networks cost much more to train. Spark \cite{zaharia2016} and its MLlib library \cite{meng2016} support scalable processing and learning, extending the data-parallel approach popularized by MapReduce \cite{dean2008}. Our work studies how well simple linear and probabilistic models do in a reproducible pipeline on modest hardware.
+
+\section{Methodology}
+\subsection{Project Plan}
+\begin{figure}[htbp]
+\centering
+\begin{ganttchart}[x unit=0.85cm,y unit chart=0.55cm,vgrid,title label font=\footnotesize,bar label font=\footnotesize,milestone label font=\footnotesize]{1}{11}
+\gantttitle{Day (day 1 = 24 December 2026)}{11}\\
+\gantttitlelist{1,...,11}{1}\\
+\ganttbar{Idea and dataset}{1}{1}\\
+\ganttbar{Planning and design}{2}{2}\\
+\ganttbar{Setup and data download}{2}{3}\\
+\ganttbar{Preprocessing}{3}{5}\\
+\ganttbar{Modeling and evaluation}{5}{7}\\
+\ganttbar{Paper writing}{7}{9}\\
+\ganttbar{Review and submission}{10}{11}\\
+\ganttmilestone{Submit}{11}
+\end{ganttchart}
+\caption{Project timeline}
+\end{figure}
+
+\begin{table}[htbp]
+\centering\caption{Resources}
+\begin{tabular}{ll}
+\hline
+Hardware & One laptop (8\,GB RAM minimum, 16\,GB preferred, 15\,GB free disk)\\
+Software & Python, Java 17, PySpark 3.5, Matplotlib, Overleaf\\
+Budget & 0 USD (open-source software, existing hardware)\\
+Personnel & Member 1: data; Member 2: models; Member 3: paper\\
+\hline
+\end{tabular}
+\end{table}
+
+\begin{table}[htbp]
+\centering\caption{Risks and mitigation}
+\begin{tabular}{ll}
+\hline
+Risk & Mitigation\\
+\hline
+Laptop runs out of memory & Disk spill, fewer features, smaller sample\\
+Setup problems & Test early on 2\% of the data; use Google Colab as backup\\
+Loss of work & Keep code and paper in GitHub and Overleaf\\
+Tight schedule & Simple models first; write while the code runs\\
+\hline
+\end{tabular}
+\end{table}
+
+\subsection{System Design and Data Lifecycle}
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[every node/.style={draw,rounded corners,align=center,font=\footnotesize,minimum width=3.2cm,minimum height=1cm},node distance=0.7cm and 0.8cm,>=Latex]
+\node (a) {Acquire\\Kaggle CSV};
+\node (b) [right=of a] {Store\\local disk};
+\node (c) [right=of b] {Clean\\Spark DataFrames};
+\node (d) [below=of c] {Features\\TF-IDF};
+\node (e) [left=of d] {Train and test\\Spark MLlib};
+\node (f) [left=of e] {Visualize\\Matplotlib};
+\draw[->] (a)--(b); \draw[->] (b)--(c); \draw[->] (c)--(d);
+\draw[->] (d)--(e); \draw[->] (e)--(f);
+\end{tikzpicture}
+\caption{Architecture and data flow}
+\end{figure}
+Spark was chosen because it processes data in parallel partitions, caches data in memory for iterative training and spills to disk when memory is short. The project runs in local mode. To scale out, the files can be placed in HDFS or cloud storage and the job submitted to a cluster, changing the master setting and data paths.
+
+\textbf{Privacy and security:} the files used contain no reviewer names or IDs, although review text may mention personal details. The data stays on the team's laptop, is not redistributed with our code, and only aggregate results are published.
+
+\subsection{Data Preprocessing}
+\begin{itemize}
+\item \textbf{Missing data:} rows without a valid label are removed; a missing title or text is replaced by an empty string.
+\item \textbf{Noise:} text is lowercased; links, HTML tags, escaped line breaks and non-letters are removed. This also removes non-English characters, a limitation.
+\item \textbf{Duplicates:} identical cleaned reviews are dropped within each split.
+\item \textbf{Outliers:} reviews with fewer than 3 or more than 500 words are removed.
+\item \textbf{Transformation and features:} title and text are combined, tokenized, and stop words removed, except negations such as ``not''. Contractions ending in ``n't'' also produce ``not''.
+\end{itemize}
+
+\subsection{Feature Extraction}
+Words are hashed into $2^{18}$ features, which avoids holding a vocabulary in memory. Each term count $\mathrm{tf}(t,d)$ is weighted as
+\begin{equation}
+w(t,d)=\mathrm{tf}(t,d)\,\log\frac{N+1}{\mathrm{df}(t)+1},
+\end{equation}
+where $N$ is the number of training reviews and $\mathrm{df}(t)$ the number containing term $t$. Terms in fewer than 5 reviews get zero weight. The IDF weights are learned from training data only.
+
+\subsection{Models}
+\textbf{Naive Bayes} (smoothing 1.0) is a fast probabilistic baseline. \textbf{Logistic regression} (20 iterations, regularization 0.01) is an interpretable linear model suited to sparse text. \textbf{Linear SVM} (20 iterations, regularization 0.01) maximizes the margin between classes. Parameters were fixed in advance and not tuned on the test set.
+
+\subsection{Implementation and Optimizations}
+\begin{lstlisting}[language=Python]
+features = Pipeline(stages=[
+    RegexTokenizer(inputCol="clean", outputCol="tokens"),
+    StopWordsRemover(inputCol="tokens", outputCol="filtered"),
+    HashingTF(inputCol="filtered", outputCol="tf", numFeatures=2**18),
+    IDF(inputCol="tf", outputCol="features", minDocFreq=5),
+]).fit(train)
+\end{lstlisting}
+Feature matrices are cached once and reused by all models; only built-in Spark functions are used for preprocessing, avoiding Python UDF overhead.
+
+\section{Results}
+\IfFileExists{results.tex}{\input{results.tex}}{\textbf{[Run sentiment.py, then upload results.tex and the four figures.]}}
+
+\newcommand{\fig}[2]{\IfFileExists{#1}{\begin{figure}[htbp]\centering\includegraphics[width=0.62\linewidth]{#1}\caption{#2}\end{figure}}{}}
+\fig{fig_classes.png}{Class distribution of the cleaned training set}
+\fig{fig_length.png}{Distribution of review length}
+\fig{fig_models.png}{Accuracy and F1-score of the three models}
+\fig{fig_confusion.png}{Confusion matrix of the best model}
+
+\section{Discussion}
+\textbf{[Write 1--2 paragraphs after the run: which model won and why; speed against quality; comparison with the roughly 95\% of \cite{zhang2015}, noting that our cleaning changes the test set.]}
+
+\subsection{Limitations}
+The method ignores word order, so sarcasm and phrases such as ``not bad'' are hard. It handles only two classes, mainly English text and older reviews. Runs were on a single machine, so cluster scalability was not measured.
+
+\subsection{Contribution to the Community}
+The project offers a documented, low-cost pipeline that students and small businesses can reuse to sort customer feedback, for example to find negative reviews that need a reply. The code is available at \textbf{[GitHub link]}.
+
+\subsection{Ethical Considerations}
+Predictions can be wrong or biased towards particular writing styles, so they should not be used to delete reviews or penalize users without human checks. Fake reviews are not detected.
+
+\section{Conclusion}
+We designed a Spark pipeline for large-scale review sentiment analysis and compared three classifiers. \textbf{[Add the best model, its scores and whether the target was met.]} Future work includes word pairs (bigrams), parameter tuning, transformer models and measuring performance on a cluster.
+
+\begin{thebibliography}{9}
+\bibitem{zhang2015} X. Zhang, J. Zhao, and Y. LeCun, ``Character-level convolutional networks for text classification,'' in \emph{Proc. Adv. Neural Inf. Process. Syst.}, 2015, pp. 649--657.
+\bibitem{mcauley2013} J. McAuley and J. Leskovec, ``Hidden factors and hidden topics: Understanding rating dimensions with review text,'' in \emph{Proc. ACM RecSys}, 2013, pp. 165--172, doi: 10.1145/2507157.2507163.
+\bibitem{kaggle} ``Amazon reviews for SA, binary negative/positive (CSV),'' Kaggle. [Online]. Available: \url{https://www.kaggle.com/datasets/yacharki/amazon-reviews-for-sa-binary-negative-positive-csv}
+\bibitem{pang2002} B. Pang, L. Lee, and S. Vaithyanathan, ``Thumbs up? Sentiment classification using machine learning techniques,'' in \emph{Proc. EMNLP}, 2002, pp. 79--86, doi: 10.3115/1118693.1118704.
+\bibitem{zaharia2016} M. Zaharia \emph{et al.}, ``Apache Spark: A unified engine for big data processing,'' \emph{Commun. ACM}, vol. 59, no. 11, pp. 56--65, 2016, doi: 10.1145/2934664.
+\bibitem{meng2016} X. Meng \emph{et al.}, ``MLlib: Machine learning in Apache Spark,'' \emph{J. Mach. Learn. Res.}, vol. 17, no. 34, pp. 1--7, 2016.
+\bibitem{dean2008} J. Dean and S. Ghemawat, ``MapReduce: Simplified data processing on large clusters,'' \emph{Commun. ACM}, vol. 51, no. 1, pp. 107--113, 2008, doi: 10.1145/1327452.1327492.
+\end{thebibliography}
+\end{document}
