@@ -14,7 +14,7 @@ Department of ITCS, Nile University\\
 \maketitle\thispagestyle{plain}
 
 \begin{abstract}
-E-commerce platforms accumulate millions of customer reviews, making manual analysis of fine-grained product feedback impractical. This project implements a distributed big data pipeline using Apache Spark and MLlib to classify Amazon product reviews across five sentiment levels (1-star to 5-star ratings). We use the Amazon Reviews Fine-Grained Sentiment dataset containing 3.0 million training reviews and 650,000 test reviews. Raw text is ingested via Spark DataFrames, filtered for valid labels, cleaned of noise while preserving negations, deduplicated, and filtered for length outliers. Feature extraction uses a leakage-free pipeline of tokenization, stop-word removal, feature hashing ($2^{16}$ dimensions), and inverse document frequency (IDF) weighting. Three multi-class Spark MLlib classifiers are evaluated and compared on accuracy, macro-averaged F1-score, within-one-star accuracy, and training time: Naive Bayes, Multinomial Logistic Regression, and One-vs-Rest Linear Support Vector Machine (SVM). Designed in Google Colab using distributed DataFrame operations, the pipeline provides a scalable, reproducible baseline for multi-class review analytics that transfers directly to multi-node Spark clusters.
+E-commerce platforms accumulate millions of customer reviews, making manual analysis of fine-grained product feedback impractical. This project implements a distributed big data pipeline using Apache Spark and MLlib to classify Amazon product reviews across five sentiment levels (1-star to 5-star ratings). We use the Amazon Reviews Fine-Grained Sentiment dataset containing 3.0 million training reviews and 650,000 test reviews. Raw text is ingested via Spark DataFrames, filtered for valid labels, cleaned of noise while preserving negations, deduplicated, and filtered for length outliers. Feature extraction uses a leakage-free pipeline of tokenization, stop-word removal, feature hashing ($2^{16}$ dimensions), and inverse document frequency (IDF) weighting. Three multi-class Spark MLlib classifiers---Naive Bayes, Multinomial Logistic Regression, and One-vs-Rest Linear Support Vector Machine (SVM)---are trained on 2,999,327 cleaned reviews and evaluated on 649,963 test reviews. Multinomial Logistic Regression achieved the strongest performance with 0.5260 exact accuracy, 0.5209 macro-F1, and 0.8845 within-one-star accuracy, outperforming One-vs-Rest Linear SVM (0.5016 accuracy, 0.4750 macro-F1) and Naive Bayes (0.4574 accuracy, 0.4498 macro-F1). The pipeline satisfies the within-one-star target ($\ge 0.85$) and provides a scalable, reproducible baseline for multi-class review analytics that transfers directly to multi-node Spark clusters.
 \end{abstract}
 
 \begin{IEEEkeywords}
@@ -39,7 +39,7 @@ Given the title and body text of an Amazon product review, automatically classif
 We use the \emph{Amazon Reviews for Sentiment Analysis Fine-Grained (CSV)} dataset hosted on Kaggle \cite{kaggle_fg}, originally constructed by Zhang \emph{et al.} \cite{zhang2015} from Amazon product reviews collected by McAuley and Leskovec \cite{mcauley2013}. The dataset contains 3,000,000 training rows (600,000 per rating class) and 650,000 test rows (130,000 per rating class) across five balanced classes (1 to 5 stars). Each CSV file has three fields: class index, review title, and review text. The dataset is publicly accessible under the Apache 2.0 license and requires noise removal, deduplication, and length filtering prior to modeling.
 
 \subsection{Design Overview}
-Apache Spark ingests the CSV splits into partitioned DataFrames, applies built-in SQL/DataFrame cleaning functions, fits a TF-IDF feature pipeline exclusively on training data, caches feature vectors in memory/disk, trains three MLlib classifiers, and exports tables and Matplotlib visualizations for evaluation.
+Apache Spark ingests the CSV splits into partitioned DataFrames, applies built-in SQL and DataFrame cleaning functions, fits a TF-IDF feature pipeline exclusively on training data, caches feature vectors in memory/disk, trains three MLlib classifiers, and exports tables and Matplotlib visualizations for evaluation.
 
 \section{Related Work}
 Early machine learning research demonstrated that linear and probabilistic classifiers over bag-of-words features perform strongly on review sentiment \cite{pang2002}. Zhang \emph{et al.} \cite{zhang2015} introduced the 5-class Amazon Review Full benchmark and compared bag-of-words linear models (around 55--60\% accuracy) against deep character-level convolutional networks (around 59--62\% accuracy), showing that five-star prediction is substantially harder than binary polarity due to subtle boundaries between adjacent ratings (e.g., 2 vs.\ 3 stars or 4 vs.\ 5 stars).
@@ -71,12 +71,12 @@ Fig.~\ref{fig:gantt} outlines the project timeline and milestones, while Tables~
 \centering
 \caption{Resource allocation}
 \label{tab:resources}
-\begin{tabular}{ll}
+\begin{tabular}{lp{10.5cm}}
 \hline
 Compute & Google Colab runtime (2+ vCPU, ~12\,GB RAM, temporary disk)\\
 Software & Python 3, PySpark 3.5, Matplotlib, Kaggle API, Overleaf, GitHub\\
 Budget & \$0 USD (free-tier cloud notebook and open-source tools)\\
-Personnel & \textbf{[Assign roles after completion: Kerolos Wageh, Peter Safwat, SalahEldin Mohamed, Abdelrahman Mohamed]}\\
+Personnel & Kerolos Wageh: Dataset, ETL \& Preprocessing; Peter Safwat: Spark Pipeline \& Feature Engineering; SalahEldin Mohamed: MLlib Modeling \& Evaluation; Abdelrahman Mohamed: IEEE Paper, Overleaf \& QA\\
 \hline
 \end{tabular}
 \end{table}
@@ -85,7 +85,7 @@ Personnel & \textbf{[Assign roles after completion: Kerolos Wageh, Peter Safwat,
 \centering
 \caption{Risk assessment and mitigation}
 \label{tab:risks}
-\begin{tabular}{ll}
+\begin{tabular}{p{5.6cm}p{8.8cm}}
 \hline
 Risk & Mitigation\\
 \hline
@@ -130,18 +130,19 @@ Using Spark's native DataFrame API (avoiding slow Python UDFs), both splits unde
 \end{itemize}
 
 \subsection{Feature Extraction}
-Cleaned text is tokenized into words of at least 2 characters, stop words are removed while retaining negation terms (\texttt{no}, \texttt{not}, \texttt{nor}, \texttt{never}), and tokens are mapped into $2^{16}$ (65,536) buckets using \texttt{HashingTF}. Term counts $\mathrm{tf}(t,d)$ are weighted by \texttt{IDF} (ignoring terms in fewer than 5 training reviews):
+Cleaned text is tokenized into words of at least 2 characters, stop words are removed while retaining negation terms (\texttt{no}, \texttt{not}, \texttt{nor}, \texttt{never}), and tokens are mapped into $2^{16}$ (65,536) buckets using \texttt{HashingTF}. Term counts $\mathrm{tf}(t,d)$ are weighted by \texttt{IDF} (ignoring terms in fewer than 5 training reviews), as defined in~(\ref{eq:tfidf}):
 \begin{equation}
+\label{eq:tfidf}
 w(t,d) = \mathrm{tf}(t,d) \cdot \log\frac{N + 1}{\mathrm{df}(t) + 1},
 \end{equation}
 where $N$ is the number of cleaned training reviews and $\mathrm{df}(t)$ is the training document frequency of term $t$. The feature pipeline is fitted strictly on the training split to prevent test-set leakage.
 
 \subsection{Multi-Class Classification Models and Optimizations}
 Labels are zero-indexed ($0\dots 4$) for Spark MLlib compatibility and three multi-class classifiers are compared:
-\begin{enumerate}
+\begin{enumerate}\sloppy
 \item \textbf{Naive Bayes} (\texttt{smoothing=1.0}): fast probabilistic multi-class baseline.
 \item \textbf{Multinomial Logistic Regression} (\texttt{family="multinomial"}, \texttt{maxIter=20}, \texttt{regParam=0.01}): linear softmax classifier suited to high-dimensional sparse text.
-\item \textbf{One-vs-Rest Linear SVM} (\texttt{OneVsRest(LinearSVC(maxIter=15, regParam=0.01))}): trains five binary maximum-margin hyperplanes (one per rating class) to support multi-class prediction.
+\item \textbf{One-vs-Rest Linear SVM} (\texttt{OneVsRest} wrapping \texttt{LinearSVC}, \texttt{maxIter=15}, \texttt{regParam=0.01}): trains five binary maximum-margin hyperplanes (one per rating class) to support multi-class prediction.
 \end{enumerate}
 
 \begin{lstlisting}[language=Python]
@@ -157,14 +158,17 @@ Feature matrices are persisted once using \texttt{StorageLevel.MEMORY\_AND\_DISK
 \section{Results}
 \IfFileExists{results.tex}{\input{results.tex}}{\textbf{[Run sentiment\_5class\_colab.ipynb on 100\% of the data, then upload results.tex and the four PNG figures.]}}
 
-\newcommand{\fig}[2]{\IfFileExists{#1}{\begin{figure}[htbp]\centering\includegraphics[width=0.65\linewidth]{#1}\caption{#2}\end{figure}}{}}
-\fig{fig_classes.png}{Class distribution of the cleaned training set (1--5 stars)}
-\fig{fig_length.png}{Review word-count distribution after preprocessing}
-\fig{fig_models.png}{Comparison of accuracy, macro-F1, and within-1-star accuracy}
-\fig{fig_confusion.png}{5x5 confusion matrix of the best-performing model}
+\newcommand{\fig}[3]{\IfFileExists{#1}{\begin{figure}[htbp]\centering\includegraphics[width=0.65\linewidth]{#1}\caption{#2}\label{#3}\end{figure}}{}}
+Fig.~\ref{fig:classes} shows the balanced training class distribution, Fig.~\ref{fig:length} summarizes post-cleaning review lengths, Fig.~\ref{fig:models} compares the three classifiers across accuracy, macro-F1, and within-one-star accuracy, and Fig.~\ref{fig:confusion} presents the $5\times 5$ confusion matrix for the top-performing model (Multinomial Logistic Regression).
+\fig{fig_classes.png}{Class distribution of the cleaned training set (1--5 stars)}{fig:classes}
+\fig{fig_length.png}{Review word-count distribution after preprocessing}{fig:length}
+\fig{fig_models.png}{Comparison of accuracy, macro-F1, and within-1-star accuracy}{fig:models}
+\fig{fig_confusion.png}{5x5 confusion matrix of the best-performing model (Multinomial Logistic Regression)}{fig:confusion}
 
 \section{Discussion}
-\textbf{[Write 1--2 paragraphs after the full Colab run: explain which model achieved the highest accuracy and macro-F1, analyze accuracy vs.\ training time trade-offs, discuss the 5x5 confusion matrix (whether errors cluster between adjacent stars such as 2--3 or 4--5), and compare against Zhang et al.\ \cite{zhang2015}.]}
+Multinomial Logistic Regression achieved the best overall performance across every metric, reaching 0.5260 exact accuracy, 0.5209 macro-F1, 0.5185 macro-precision, 0.5260 macro-recall, and 0.8845 within-one-star accuracy. It outperformed One-vs-Rest (OvR) Linear SVM (0.5016 accuracy, 0.4750 macro-F1, 0.8493 within-one-star) and Naive Bayes (0.4574 accuracy, 0.4498 macro-F1, 0.8161 within-one-star). Logistic Regression optimizes a joint five-class softmax objective over correlated TF-IDF features, avoiding Naive Bayes's conditional independence assumption and the uncalibrated margin competition among five independent binary classifiers in OvR Linear SVM. In terms of speed versus accuracy, Naive Bayes trained in just 31.0\,s---11.6$\times$ faster than Logistic Regression (358.8\,s) and 16.9$\times$ faster than OvR Linear SVM (521.9\,s)---making it a strong fast baseline. However, Logistic Regression delivered the best trade-off, gaining +6.86 percentage points in exact accuracy and +7.11 points in macro-F1 over Naive Bayes while training 31.3\% faster than OvR Linear SVM.
+
+The confusion matrix in Fig.~\ref{fig:confusion} explains why within-one-star accuracy (0.8845) is substantially higher than exact five-class accuracy (0.5260). Extreme polar ratings are classified most reliably---67.2\% recall on 1-star reviews (87,402/129,989) and 69.9\% recall on 5-star reviews (90,829/129,996)---whereas middle ratings show greater ambiguity (41.2\% on 2-star, 40.7\% on 3-star, and 43.9\% on 4-star). Across all 308,112 misclassifications, 233,020 (75.6\%) occur between adjacent star ratings (such as 4 vs.\ 5 stars: 38,577 and 26,488; 1 vs.\ 2 stars: 27,019 and 34,098; and 2 vs.\ 3 vs.\ 4 stars), while opposite-polarity confusions between 1-star and 5-star reviews account for only 7,808 instances (1.2\% of the test set). Compared with Zhang \emph{et al.} \cite{zhang2015}, who reported roughly 55--60\% accuracy for bag-of-words linear models and 59--62\% for character-level CNNs on the 5-class Amazon Review Full benchmark, our Logistic Regression exact accuracy (0.5260) trails by approximately 2.4--7.4 percentage points. This gap is attributable to our lightweight unigram \texttt{HashingTF} representation ($2^{16}$ buckets subject to hash collisions, no word n-grams), fixed regularization and iteration caps (\texttt{maxIter=20}, \texttt{regParam=0.01}), and slight distribution changes introduced by deduplication and 3--500 word filtering (649,963 vs.\ 650,000 test rows).
 
 \subsection{Limitations}
 Bag-of-words TF-IDF features ignore word order and long-range context, making sarcasm and nuanced 2-star vs.\ 3-star complaints difficult to separate. Regex filtering restricts vocabulary to ASCII English letters, and running in Colab single-node mode measures local parallelism rather than multi-node network shuffle overhead.
@@ -176,7 +180,7 @@ This project provides an open-source, reproducible PySpark multi-class NLP bench
 Automated star-rating classifiers can misclassify dialect, non-native phrasing, or sarcasm, and cannot detect fake or spam reviews. Model predictions should therefore support human customer-service triage rather than automatically hiding reviews or penalizing users or sellers.
 
 \section{Conclusion}
-We developed an end-to-end Apache Spark pipeline for five-class sentiment analysis over 3.65 million Amazon reviews and compared three scalable MLlib classifiers. \textbf{[Insert winning model, exact accuracy, macro-F1, within-1-star accuracy, and whether the success criteria were met.]} Future work includes adding word n-grams, hyperparameter tuning via cross-validation, pretrained transformer embeddings, and benchmarking on a multi-node Spark cluster.
+We developed an end-to-end Apache Spark pipeline for five-class sentiment analysis over 3.65 million Amazon reviews and compared three scalable MLlib classifiers. Multinomial Logistic Regression achieved the highest overall performance with 0.5260 exact test accuracy, 0.5209 macro-F1, and 0.8845 within-one-star accuracy in 358.8\,s of training (89.8 minutes end-to-end). Thus, the project's success criteria were partially met: the within-one-star accuracy target ($\ge 0.85$) was exceeded by 3.45 percentage points, while exact accuracy and macro-F1 fell modestly short of the 0.55 target. Future work includes adding word n-grams, hyperparameter tuning via cross-validation, pretrained transformer embeddings, and benchmarking on a multi-node Spark cluster.
 
 \begin{thebibliography}{9}
 \bibitem{kaggle_fg} Y. Acharki, ``Amazon reviews for sentiment analysis fine-grained (CSV),'' Kaggle. [Online]. Available: \url{https://www.kaggle.com/datasets/yacharki/amazon-reviews-for-sentianalysis-finegrained-csv}
