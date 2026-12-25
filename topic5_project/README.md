@@ -16,4 +16,4 @@ This folder contains a fresh implementation for **Rubric Topic 5 (Sentiment Anal
 ## Step-by-Step Progress
 1. **Phase 1 & 2 (Done):** Idea, SMART objectives, dataset spec, Gantt plan, resources, risks, architecture & data lifecycle diagram in `paper.tex`.
 2. **Phase 3 Code (Done):** Ran `sentiment_5class_colab.ipynb` on 100% of the data in Google Colab (89.8 min total; Logistic Regression best at 0.5260 accuracy, 0.5209 macro-F1, 0.8845 within-1-star accuracy).
-3. **Final Paper & Submission (In Progress):** Team roles, Discussion, and Conclusion are complete in `paper.tex`. Remaining: compile the PDF in Overleaf (upload `paper.tex`, `results.tex`, and the 4 PNGs to the project root), push, and submit.
+3. **Final Paper & Submission (Done):** Team roles, Discussion, Conclusion, and the compiled IEEE paper (`CSCI461_BigData_Paper.pdf`) are complete.
