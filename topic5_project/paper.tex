@@ -1,0 +1,190 @@
+\documentclass[12pt,journal,onecolumn]{IEEEtran}
+\usepackage[margin=1in]{geometry}
+\usepackage{setspace,graphicx,listings,url,cite,tikz,pgfgantt}
+\usetikzlibrary{arrows.meta,positioning}
+\lstset{basicstyle=\ttfamily\footnotesize,breaklines=true,frame=single}
+\doublespacing
+\pagestyle{plain}
+
+\begin{document}
+\title{Fine-Grained Multi-Class Sentiment Analysis of Amazon Reviews Using Apache Spark}
+\author{Kerolos Wageh, Peter Safwat, SalahEldin Mohamed, Abdelrahman Mohamed\\
+Department of ITCS, Nile University\\
+\{k.wageh2317, P.Safwat2377, S.salah2378, A.mohamed2352\}@nu.edu.eg}
+\maketitle\thispagestyle{plain}
+
+\begin{abstract}
+E-commerce platforms accumulate millions of customer reviews, making manual analysis of fine-grained product feedback impractical. This project implements a distributed big data pipeline using Apache Spark and MLlib to classify Amazon product reviews across five sentiment levels (1-star to 5-star ratings). We use the Amazon Reviews Fine-Grained Sentiment dataset containing 3.0 million training reviews and 650,000 test reviews. Raw text is ingested via Spark DataFrames, filtered for valid labels, cleaned of noise while preserving negations, deduplicated, and filtered for length outliers. Feature extraction uses a leakage-free pipeline of tokenization, stop-word removal, feature hashing ($2^{16}$ dimensions), and inverse document frequency (IDF) weighting. Three multi-class Spark MLlib classifiers are evaluated and compared on accuracy, macro-averaged F1-score, within-one-star accuracy, and training time: Naive Bayes, Multinomial Logistic Regression, and One-vs-Rest Linear Support Vector Machine (SVM). Designed in Google Colab using distributed DataFrame operations, the pipeline provides a scalable, reproducible baseline for multi-class review analytics that transfers directly to multi-node Spark clusters.
+\end{abstract}
+
+\begin{IEEEkeywords}
+big data, Apache Spark, MLlib, fine-grained sentiment analysis, TF-IDF, multi-class classification
+\end{IEEEkeywords}
+
+\section{Introduction}
+Customer ratings and written reviews drive purchasing decisions and product quality monitoring across e-commerce platforms. Analyzing millions of unstructured reviews presents a classic big data challenge characterized by \emph{volume} (3.65 million total records) and \emph{variety} (unstructured, noisy user-generated text across diverse product categories). Moving beyond binary positive/negative classification to five-star fine-grained sentiment prediction makes it possible to distinguish strongly dissatisfied customers (1-star) from neutral (3-star) and enthusiastic (5-star) reviewers.
+
+\subsection{Problem Statement}
+Given the title and body text of an Amazon product review, automatically classify its sentiment into one of five discrete rating classes (1 to 5 stars) using a distributed Apache Spark pipeline capable of processing millions of records efficiently.
+
+\subsection{Objectives and Success Criteria}
+\begin{enumerate}
+\item Build an end-to-end PySpark pipeline that processes all 3.0 million training reviews and 650,000 test reviews by 25 December 2026 (11:59 PM).
+\item Achieve at least \textbf{0.55 test accuracy and macro-F1} (well above the 0.20 five-class random baseline) and at least \textbf{0.85 within-one-star accuracy}.
+\item Compare three multi-class Spark MLlib models (Naive Bayes, Multinomial Logistic Regression, and One-vs-Rest Linear SVM) on predictive quality and training time.
+\item Deliver clean, documented, reproducible code and visualizations in a public GitHub repository.
+\end{enumerate}
+
+\subsection{Dataset}
+We use the \emph{Amazon Reviews for Sentiment Analysis Fine-Grained (CSV)} dataset hosted on Kaggle \cite{kaggle_fg}, originally constructed by Zhang \emph{et al.} \cite{zhang2015} from Amazon product reviews collected by McAuley and Leskovec \cite{mcauley2013}. The dataset contains 3,000,000 training rows (600,000 per rating class) and 650,000 test rows (130,000 per rating class) across five balanced classes (1 to 5 stars). Each CSV file has three fields: class index, review title, and review text. The dataset is publicly accessible under the Apache 2.0 license and requires noise removal, deduplication, and length filtering prior to modeling.
+
+\subsection{Design Overview}
+Apache Spark ingests the CSV splits into partitioned DataFrames, applies built-in SQL/DataFrame cleaning functions, fits a TF-IDF feature pipeline exclusively on training data, caches feature vectors in memory/disk, trains three MLlib classifiers, and exports tables and Matplotlib visualizations for evaluation.
+
+\section{Related Work}
+Early machine learning research demonstrated that linear and probabilistic classifiers over bag-of-words features perform strongly on review sentiment \cite{pang2002}. Zhang \emph{et al.} \cite{zhang2015} introduced the 5-class Amazon Review Full benchmark and compared bag-of-words linear models (around 55--60\% accuracy) against deep character-level convolutional networks (around 59--62\% accuracy), showing that five-star prediction is substantially harder than binary polarity due to subtle boundaries between adjacent ratings (e.g., 2 vs.\ 3 stars or 4 vs.\ 5 stars).
+
+To process millions of documents without hitting single-process bottlenecks, distributed engines extend the MapReduce paradigm \cite{dean2008} with in-memory data-parallel execution. Apache Spark \cite{zaharia2016} and its MLlib library \cite{meng2016} enable scalable ETL and iterative optimization using identical code from local/cloud notebooks to large clusters.
+
+\section{Methodology}
+\subsection{Project Plan}
+Fig.~\ref{fig:gantt} outlines the project timeline and milestones, while Tables~\ref{tab:resources} and \ref{tab:risks} summarize resource allocation and risk mitigation.
+
+\begin{figure}[htbp]
+\centering
+\begin{ganttchart}[x unit=0.85cm,y unit chart=0.55cm,vgrid,title label font=\footnotesize,bar label font=\footnotesize,milestone label font=\footnotesize]{1}{10}
+\gantttitle{Project Timeline (16--25 December 2026)}{10}\\
+\gantttitlelist{1,...,10}{1}\\
+\ganttbar{Idea, objectives \& dataset}{1}{1}\\
+\ganttbar{Planning, design \& Paper Pt.\ 1}{2}{2}\\
+\ganttbar{Colab setup \& 2\% trial run}{3}{4}\\
+\ganttbar{Full preprocessing \& modeling}{5}{7}\\
+\ganttbar{Results, discussion \& Paper Pt.\ 2}{8}{9}\\
+\ganttbar{Review, GitHub \& submission}{10}{10}\\
+\ganttmilestone{Submit (25 Dec)}{10}
+\end{ganttchart}
+\caption{Project roadmap and milestones}
+\label{fig:gantt}
+\end{figure}
+
+\begin{table}[htbp]
+\centering
+\caption{Resource allocation}
+\label{tab:resources}
+\begin{tabular}{ll}
+\hline
+Compute & Google Colab runtime (2+ vCPU, ~12\,GB RAM, temporary disk)\\
+Software & Python 3, PySpark 3.5, Matplotlib, Kaggle API, Overleaf, GitHub\\
+Budget & \$0 USD (free-tier cloud notebook and open-source tools)\\
+Personnel & \textbf{[Assign roles after completion: Kerolos Wageh, Peter Safwat, SalahEldin Mohamed, Abdelrhman Mohamed]}\\
+\hline
+\end{tabular}
+\end{table}
+
+\begin{table}[htbp]
+\centering
+\caption{Risk assessment and mitigation}
+\label{tab:risks}
+\begin{tabular}{ll}
+\hline
+Risk & Mitigation\\
+\hline
+Memory exhaustion on 3M rows & Persist with \texttt{MEMORY\_AND\_DISK}, tune partitions, use $2^{16}$ hashed features\\
+Colab session disconnect & Validate on 2\% sample first; save outputs to Google Drive\\
+Adjacent-star ambiguity (e.g., 3 vs.\ 4) & Report both exact macro-F1 and within-1-star accuracy\\
+Loss of code or paper edits & Version code on GitHub and paper on Overleaf\\
+\hline
+\end{tabular}
+\end{table}
+
+\subsection{System Design and Data Lifecycle}
+Fig.~\ref{fig:arch} illustrates the five-stage data lifecycle from acquisition to visualization.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[every node/.style={draw,rounded corners,align=center,font=\footnotesize,minimum width=3.1cm,minimum height=0.95cm},node distance=0.7cm and 0.8cm,>=Latex]
+\node (a) {Acquire\\Kaggle CSV};
+\node (b) [right=of a] {Store\\Colab / Drive};
+\node (c) [right=of b] {Preprocess\\Spark DataFrames};
+\node (d) [below=of c] {Extract Features\\HashingTF + IDF};
+\node (e) [left=of d] {Train \& Evaluate\\Spark MLlib};
+\node (f) [left=of e] {Visualize\\Matplotlib + \LaTeX};
+\draw[->] (a)--(b); \draw[->] (b)--(c); \draw[->] (c)--(d);
+\draw[->] (d)--(e); \draw[->] (e)--(f);
+\end{tikzpicture}
+\caption{System architecture and data lifecycle}
+\label{fig:arch}
+\end{figure}
+
+Spark was selected for partitioned parallel processing, in-memory iterative training, and automatic disk spill when RAM is constrained. While executed in Spark \texttt{local[*]} mode inside Google Colab, the same code scales to a distributed cluster by changing the Spark master URL and pointing input paths to HDFS or cloud object storage.
+
+\textbf{Data Security and Privacy:} The dataset contains no customer names, emails, or account identifiers. Raw CSV files remain inside the isolated Colab workspace (or private Google Drive), are excluded from GitHub via \texttt{.gitignore}, and only aggregate metrics and plots are published.
+
+\subsection{Data Preprocessing}
+Using Spark's native DataFrame API (avoiding slow Python UDFs), both splits undergo five recorded cleaning stages:
+\begin{itemize}
+\item \textbf{Missing/Invalid Labels:} Rows whose label is outside $\{1,2,3,4,5\}$ (including any CSV header row) are filtered out; null titles or bodies are replaced with empty strings.
+\item \textbf{Noise Removal:} Title and body are concatenated, lowercased, stripped of escaped newlines (\texttt{\textbackslash n}), URLs, HTML tags, and non-alphabetic characters. Contractions ending in \texttt{n't} are normalized to \texttt{not} so negation cues are preserved.
+\item \textbf{Deduplication:} Exact duplicates of cleaned text are removed within each split.
+\item \textbf{Outlier Filtering:} Reviews shorter than 3 words or longer than 500 words are removed to eliminate uninformative fragments and extreme outliers.
+\end{itemize}
+
+\subsection{Feature Extraction}
+Cleaned text is tokenized into words of at least 2 characters, stop words are removed while retaining negation terms (\texttt{no}, \texttt{not}, \texttt{nor}, \texttt{never}), and tokens are mapped into $2^{16}$ (65,536) buckets using \texttt{HashingTF}. Term counts $\mathrm{tf}(t,d)$ are weighted by \texttt{IDF} (ignoring terms in fewer than 5 training reviews):
+\begin{equation}
+w(t,d) = \mathrm{tf}(t,d) \cdot \log\frac{N + 1}{\mathrm{df}(t) + 1},
+\end{equation}
+where $N$ is the number of cleaned training reviews and $\mathrm{df}(t)$ is the training document frequency of term $t$. The feature pipeline is fitted strictly on the training split to prevent test-set leakage.
+
+\subsection{Multi-Class Classification Models and Optimizations}
+Labels are zero-indexed ($0\dots 4$) for Spark MLlib compatibility and three multi-class classifiers are compared:
+\begin{enumerate}
+\item \textbf{Naive Bayes} (\texttt{smoothing=1.0}): fast probabilistic multi-class baseline.
+\item \textbf{Multinomial Logistic Regression} (\texttt{family="multinomial"}, \texttt{maxIter=20}, \texttt{regParam=0.01}): linear softmax classifier suited to high-dimensional sparse text.
+\item \textbf{One-vs-Rest Linear SVM} (\texttt{OneVsRest(LinearSVC(maxIter=15, regParam=0.01))}): trains five binary maximum-margin hyperplanes (one per rating class) to support multi-class prediction.
+\end{enumerate}
+
+\begin{lstlisting}[language=Python]
+features = Pipeline(stages=[
+    RegexTokenizer(inputCol="clean", outputCol="tokens", pattern=r"\s+", minTokenLength=2),
+    StopWordsRemover(inputCol="tokens", outputCol="filtered", stopWords=stop),
+    HashingTF(inputCol="filtered", outputCol="tf", numFeatures=65536),
+    IDF(inputCol="tf", outputCol="features", minDocFreq=5),
+]).fit(train)
+\end{lstlisting}
+Feature matrices are persisted once using \texttt{StorageLevel.MEMORY\_AND\_DISK} and reused across all three models.
+
+\section{Results}
+\IfFileExists{results.tex}{\input{results.tex}}{\textbf{[Run sentiment\_5class\_colab.ipynb on 100\% of the data, then upload results.tex and the four PNG figures.]}}
+
+\newcommand{\fig}[2]{\IfFileExists{#1}{\begin{figure}[htbp]\centering\includegraphics[width=0.65\linewidth]{#1}\caption{#2}\end{figure}}{}}
+\fig{fig_classes.png}{Class distribution of the cleaned training set (1--5 stars)}
+\fig{fig_length.png}{Review word-count distribution after preprocessing}
+\fig{fig_models.png}{Comparison of accuracy, macro-F1, and within-1-star accuracy}
+\fig{fig_confusion.png}{5x5 confusion matrix of the best-performing model}
+
+\section{Discussion}
+\textbf{[Write 1--2 paragraphs after the full Colab run: explain which model achieved the highest accuracy and macro-F1, analyze accuracy vs.\ training time trade-offs, discuss the 5x5 confusion matrix (whether errors cluster between adjacent stars such as 2--3 or 4--5), and compare against Zhang et al.\ \cite{zhang2015}.]}
+
+\subsection{Limitations}
+Bag-of-words TF-IDF features ignore word order and long-range context, making sarcasm and nuanced 2-star vs.\ 3-star complaints difficult to separate. Regex filtering restricts vocabulary to ASCII English letters, and running in Colab single-node mode measures local parallelism rather than multi-node network shuffle overhead.
+
+\subsection{Contribution to the Community}
+This project provides an open-source, reproducible PySpark multi-class NLP benchmark and Google Colab workflow that students, researchers, and small businesses can run at zero cost to triage customer feedback and prioritize low-star complaints. The source code and documentation are available at \url{https://github.com/KeroWageh/Project-Big-Data}.
+
+\subsection{Ethical Considerations}
+Automated star-rating classifiers can misclassify dialect, non-native phrasing, or sarcasm, and cannot detect fake or spam reviews. Model predictions should therefore support human customer-service triage rather than automatically hiding reviews or penalizing users or sellers.
+
+\section{Conclusion}
+We developed an end-to-end Apache Spark pipeline for five-class sentiment analysis over 3.65 million Amazon reviews and compared three scalable MLlib classifiers. \textbf{[Insert winning model, exact accuracy, macro-F1, within-1-star accuracy, and whether the success criteria were met.]} Future work includes adding word n-grams, hyperparameter tuning via cross-validation, pretrained transformer embeddings, and benchmarking on a multi-node Spark cluster.
+
+\begin{thebibliography}{9}
+\bibitem{kaggle_fg} Y. Acharki, ``Amazon reviews for sentiment analysis fine-grained (CSV),'' Kaggle. [Online]. Available: \url{https://www.kaggle.com/datasets/yacharki/amazon-reviews-for-sentianalysis-finegrained-csv}
+\bibitem{zhang2015} X. Zhang, J. Zhao, and Y. LeCun, ``Character-level convolutional networks for text classification,'' in \emph{Proc. Adv. Neural Inf. Process. Syst.}, 2015, pp. 649--657.
+\bibitem{mcauley2013} J. McAuley and J. Leskovec, ``Hidden factors and hidden topics: Understanding rating dimensions with review text,'' in \emph{Proc. ACM RecSys}, 2013, pp. 165--172, doi: 10.1145/2507157.2507163.
+\bibitem{pang2002} B. Pang, L. Lee, and S. Vaithyanathan, ``Thumbs up? Sentiment classification using machine learning techniques,'' in \emph{Proc. EMNLP}, 2002, pp. 79--86, doi: 10.3115/1118693.1118704.
+\bibitem{dean2008} J. Dean and S. Ghemawat, ``MapReduce: Simplified data processing on large clusters,'' \emph{Commun. ACM}, vol. 51, no. 1, pp. 107--113, 2008, doi: 10.1145/1327452.1327492.
+\bibitem{zaharia2016} M. Zaharia \emph{et al.}, ``Apache Spark: A unified engine for big data processing,'' \emph{Commun. ACM}, vol. 59, no. 11, pp. 56--65, 2016, doi: 10.1145/2934664.
+\bibitem{meng2016} X. Meng \emph{et al.}, ``MLlib: Machine learning in Apache Spark,'' \emph{J. Mach. Learn. Res.}, vol. 17, no. 34, pp. 1--7, 2016.
+\end{thebibliography}
+\end{document}

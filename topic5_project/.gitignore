@@ -1,0 +1,13 @@
+# Raw datasets & Kaggle credentials (never commit)
+data/
+*.csv
+!results/metrics.csv
+*.zip
+kaggle.json
+
+# Generated artifacts if kept only for Overleaf upload
+# (Remove results/ below if you want to track final PNGs/results.tex in Git)
+__pycache__/
+.ipynb_checkpoints/
+.venv/
+*.pyc
