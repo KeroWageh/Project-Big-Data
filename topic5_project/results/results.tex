@@ -1,0 +1,29 @@
+\begin{table}[htbp]
+\centering
+\caption{Rows remaining after each preprocessing step}
+\begin{tabular}{lrr}
+\hline
+Step & Train & Test \\
+\hline
+Loaded & 3,000,001 & 650,001 \\
+Valid label (1-5) & 3,000,000 & 650,000 \\
+Non-empty text & 2,999,988 & 649,994 \\
+Duplicates removed & 2,999,338 & 649,965 \\
+Length 3-500 words & 2,999,327 & 649,963 \\
+\hline
+\end{tabular}
+\end{table}
+\begin{table}[htbp]
+\centering
+\caption{Five-class model performance on the test set}
+\begin{tabular}{lrrrrrr}
+\hline
+Model & Acc. & Macro-P & Macro-R & Macro-F1 & $\pm 1$ Star & Time (s) \\
+\hline
+Naive Bayes & 0.4574 & 0.4481 & 0.4574 & 0.4498 & 0.8161 & 31.0 \\
+Logistic Regression & 0.5260 & 0.5185 & 0.5260 & 0.5209 & 0.8845 & 358.8 \\
+OvR Linear SVM & 0.5016 & 0.4825 & 0.5016 & 0.4750 & 0.8493 & 521.9 \\
+\hline
+\end{tabular}
+\end{table}
+The classifiers were trained on 2,999,327 cleaned reviews and evaluated on 649,963 test reviews. Logistic Regression achieved the highest macro-F1 (0.5209), with exact five-class accuracy 0.5260 and within-one-star accuracy 0.8845. The target criteria ($\ge 0.55$ accuracy and macro-F1, $\ge 0.85$ within-one-star accuracy) were partially met. The full pipeline completed in 89.8 minutes.
